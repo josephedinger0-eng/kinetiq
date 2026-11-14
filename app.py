@@ -282,7 +282,7 @@ def new_workout(day_id):
             )
             exercise_id = cursor.lastrowid
 
-            for reps, weight in exercise.sets:
+            for set_id, reps, weight in exercise.sets:
                 connection.execute(
                     """INSERT INTO sets (exercise_id, reps, weight)
                        VALUES (?, ?, ?)""",
@@ -409,6 +409,133 @@ def add_set(exercise_id):
 
     finally:
         connection.close()
+
+    return redirect(url_for("day_page", day_id=day_id))
+
+# Delete a set
+@app.route("/exercise/<int:exercise_id>/delete-set/<int:set_id>", methods={"POST"})
+def remove_set(exercise_id, set_id):
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute("""
+            SELECT id
+            FROM sets
+            WHERE id = ?
+            AND exercise_id = ?
+        """, (set_id, exercise_id))
+
+        if cursor.fetchone() is None:
+            return "Set not found", 404
+
+        # Find the workout containing the exercise
+        cursor = connection.execute("""
+            SELECT workout_id
+            FROM exercises
+            WHERE id = ?
+        """, (exercise_id,))
+
+        row = cursor.fetchone()
+
+        if row is None:
+            return "Exercise not found", 404
+
+        workout_id = row[0]
+
+        # Find the associated day
+        cursor = connection.execute("""
+            SELECT day_id
+            FROM day_workouts
+            WHERE workout_id = ?
+        """, (workout_id,))
+
+        row = cursor.fetchone()
+
+        if row is None:
+            return "Workout not associated with a day", 404
+
+        day_id = row[0]
+
+        delete_set(connection, set_id, exercise_id)
+
+    finally:
+        connection.close()
+
+    return redirect(url_for("day_page", day_id=day_id))
+
+# Adding exercises to sets
+@app.route("/workout/<int:workout_id>/add-exercise", methods=["POST"])
+def add_exercise(workout_id):
+
+    connection = get_connection()
+
+    exercise_name = request.form.get("exercise_name", "").strip()
+
+    if not exercise_name:
+        connection.close()
+        return "Exercise name is required", 400
+
+    # Verify the workout exists
+    cursor = connection.execute("""
+        SELECT id FROM workouts
+        WHERE id = ?
+    """, (workout_id,))
+
+    if cursor.fetchone() is None:
+        connection.close()
+        return "Workout not found", 404
+
+    cursor = connection.execute("""
+        SELECT day_id FROM day_workouts
+        WHERE workout_id = ?
+    """, (workout_id,))
+
+    row = cursor.fetchone()
+
+    if row is None:
+        connection.close()
+        return "Workout is not associated with a day", 404
+
+    day_id = row[0]
+
+    add_exercise_to_workout(connection, workout_id, exercise_name)
+
+    connection.close()
+
+    return redirect(url_for("day_page", day_id=day_id))
+
+# Route to delete exercises
+@app.route("/workout/<int:workout_id>/delete-exercise/<int:exercise_id>", methods=["POST"])
+def remove_exercise(workout_id, exercise_id):
+    connection = get_connection()
+
+    cursor = connection.execute("""
+        SELECT id FROM exercises
+        WHERE id = ? AND workout_id = ?
+    """, (exercise_id, workout_id))
+
+    if cursor.fetchone() is None:
+        connection.close()
+        return "Exercise not found", 404
+
+    # Find the day associated with the workout
+    cursor = connection.execute("""
+        SELECT day_id FROM day_workouts
+        WHERE workout_id = ?
+    """, (workout_id,))
+
+    row = cursor.fetchone()
+
+    if row is None:
+        connection.close()
+        return "Workout is not associated with a day", 404
+
+    day_id = row[0]
+
+    # Delete the exercise
+    delete_exercise(connection, exercise_id)
+
+    connection.close()
 
     return redirect(url_for("day_page", day_id=day_id))
 

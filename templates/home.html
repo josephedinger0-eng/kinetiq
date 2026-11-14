@@ -352,6 +352,16 @@
                         <div class="exercise">
                             <h4>{{ exercise.name }}</h4>
 
+                            <form method="POST"
+                                action="{{ url_for('remove_exercise',
+                                    workout_id=workout.id,
+                                    exercise_id=exercise.id) }}"
+                                onsubmit="return confirm('Are you sure you want to delete this exercise?');">
+
+                                <button type="submit">Delete Exercise</button>
+
+                            </form>
+
                             {% for current_set in exercise.sets %}
 
                                 <div class="set">
@@ -381,6 +391,16 @@
                                     >
 
                                     <span>lbs</span>
+
+                                    <button
+                                        type="button"
+                                        class="delete-set-button"
+                                        data-exercise-id="{{ exercise.id }}"
+                                        data-set-id="{{ current_set[0] }}"
+                                    >
+                                        Delete
+                                    </button>
+
                                 </div>
                             {% endfor %}
 
@@ -394,9 +414,23 @@
                                 
                         </div>
                     {% endfor %}
-
                     <button type="submit">Save Changes</button>
                 </form>
+
+                <form
+                    method="POST"
+                    action="{{ url_for('add_exercise', workout_id=workout.id) }}"
+                >
+                    <input
+                        type="text"
+                        name="exercise_name"
+                        placeholder="Exercise name"
+                        required
+                    >
+
+                    <button type="submit">+ Add Exercise</button>
+                </form>
+
             </div>
         {% endfor %}
 
@@ -732,6 +766,36 @@ document.querySelectorAll(".add-set-button").forEach(button => {
     button.addEventListener("click", () => {
         const exerciseId = button.dataset.exerciseId;
         addSet(exerciseId);
+    });
+});
+
+// Delete a set
+function deleteSet(exerciseId, setId) {
+    fetch(`/exercise/${exerciseId}/delete-set/${setId}`, {
+        method: "POST"
+    })
+    .then(response => {
+        if (response.ok) {
+            window.location.reload();
+        } else {
+            alert("Could not delete set.");
+        }
+    })
+    .catch(error => {
+        console.error("Error deleting set:", error);
+    });
+}
+
+
+// Connect Delete buttons
+document.querySelectorAll(".delete-set-button").forEach(button => {
+    button.addEventListener("click", () => {
+        const exerciseId = button.dataset.exerciseId;
+        const setId = button.dataset.setId;
+
+        if (confirm("Are you sure you want to delete this set?")) {
+            deleteSet(exerciseId, setId);
+        }
     });
 });
 </script>

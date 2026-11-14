@@ -689,7 +689,7 @@ def save_workout_template(workout):
             template_exercise_id = cursor.lastrowid
 
             for set_number, current_set in enumerate(exercise.sets, start=1):
-                reps, weight = current_set
+                set_id, reps, weight = current_set
 
                 connection.execute("""
                     INSERT INTO template_sets (
@@ -792,5 +792,35 @@ def add_set_to_exercise(connection, exercise_id):
         INSERT INTO sets (exercise_id, reps, weight)
         VALUES (?,?,?)
     """, (exercise_id, reps, weight))
+
+    connection.commit()
+
+# Delete a set from an exercise
+def delete_set(connection, set_id, exercise_id):
+    connection.execute("""
+        DELETE FROM sets
+        WHERE id = ?
+        AND exercise_id = ?
+    """, (set_id, exercise_id))
+
+    connection.commit()
+
+# Add an exercise to a workout
+def add_exercise_to_workout(connection, workout_id, exercise_name):
+    cursor = connection.execute("""
+        INSERT INTO exercises (name, workout_id)
+        VALUES (?, ?)
+    """, (exercise_name, workout_id))
+
+    connection.commit()
+
+    return cursor.lastrowid
+
+# Delete an existing exercise
+def delete_exercise(connection, exercise_id):
+    connection.execute("""
+        DELETE FROM exercises
+        WHERE id = ? 
+    """, (exercise_id,))
 
     connection.commit()
