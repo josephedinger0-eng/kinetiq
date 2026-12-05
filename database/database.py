@@ -72,7 +72,10 @@ def initialize_database():
     connection.execute("""
         CREATE TABLE IF NOT EXISTS workouts (
             id INTEGER PRIMARY KEY,
-            name TEXT NOT NULL
+            name TEXT NOT NULL,
+            elapsed_seconds REAL NOT NULL DEFAULT 0,
+            started_at REAL,
+            is_running INTEGER NOT NULL DEFAULT 0
         )
     """)
 

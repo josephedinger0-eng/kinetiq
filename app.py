@@ -7,6 +7,7 @@ from models.exercise import Exercise
 from datetime import date
 from nutrition.usda_api import create_food_from_local_data
 from nutrition.autocomplete import autocomplete
+import time
 
 app = Flask(__name__)
 
@@ -268,10 +269,16 @@ def new_workout(day_id):
             return "Workout template not found.", 404
 
         # Save the workout
-        cursor = connection.execute(
-            "INSERT INTO workouts (name) VALUES (?)",
-            (workout.name,)
-        )
+        # Save the workout and automatically start its timer
+        cursor = connection.execute("""
+            INSERT INTO workouts (
+                name,
+                elapsed_seconds,
+                started_at,
+                is_running
+            )
+            VALUES (?, 0, ?, 1)
+            """, (workout.name, time.time()))
         workout_id = cursor.lastrowid
 
         # Save its exercises and sets
@@ -538,6 +545,77 @@ def remove_exercise(workout_id, exercise_id):
     connection.close()
 
     return redirect(url_for("day_page", day_id=day_id))
+
+@app.route("/workout/<int:workout_id>/timer")
+def get_workout_timer(workout_id):
+    connection = get_connection()
+
+    try:
+        workout = connection.execute("""
+            SELECT elapsed_seconds, started_at, is_running
+            FROM workouts
+            WHERE id = ?
+        """, (workout_id,)).fetchone()
+
+        if workout is None:
+            return {"error": "Workout not found"}, 404
+
+        return {
+            "elapsed_seconds": workout[0],
+            "started_at": workout[1],
+            "is_running": bool(workout[2])
+        }
+
+    finally:
+        connection.close()
+
+@app.route("/workout/<int:workout_id>/timer/start", methods=["POST"])
+def start_workout_timer(workout_id):
+    connection = get_connection()
+
+    try:
+        connection.execute("""
+            UPDATE workouts
+            SET started_at = ?, is_running = 1
+            WHERE id = ? AND is_running = 0
+        """, (time.time(), workout_id))
+
+        connection.commit()
+
+        return {"success": True}
+
+    finally:
+        connection.close()
+
+@app.route("/workout/<int:workout_id>/timer/pause", methods=["POST"])
+def pause_workout_timer(workout_id):
+    connection = get_connection()
+
+    try:
+        workout = connection.execute("""
+            SELECT elapsed_seconds, started_at, is_running
+            FROM workouts
+            WHERE id = ?
+        """, (workout_id,)).fetchone()
+
+        if workout is None:
+            return {"error": "Workout not found"}, 404
+
+        if workout[2]:
+            elapsed = workout[0] + (time.time() - workout[1])
+
+            connection.execute("""
+                UPDATE workouts
+                SET elapsed_seconds = ?, started_at = NULL, is_running = 0
+                WHERE id = ?
+            """, (elapsed, workout_id))
+
+            connection.commit()
+
+        return {"success": True}
+
+    finally:
+        connection.close()
 
 # Display the about section
 @app.route("/about")

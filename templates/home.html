@@ -345,6 +345,22 @@
             <div class="workout">
                 <h3>{{ workout.name }}</h3>
 
+                <div class="workout-timer" data-workout-id="{{ workout.id }}">
+                    <h4>Workout Timer</h4>
+
+                    <div class="timer-display" id="timer-{{ workout.id }}">
+                        00:00:00
+                    </div>
+
+                    <button type="button" class="start-timer" hidden>
+                        Start
+                    </button>
+
+                    <button type="button" class="pause-timer" hidden>
+                        Pause
+                    </button>
+                </div>
+
                 <form method="POST"
                     action="{{ url_for('update_workout', workout_id=workout.id) }}">
 
@@ -352,15 +368,13 @@
                         <div class="exercise">
                             <h4>{{ exercise.name }}</h4>
 
-                            <form method="POST"
-                                action="{{ url_for('remove_exercise',
-                                    workout_id=workout.id,
-                                    exercise_id=exercise.id) }}"
-                                onsubmit="return confirm('Are you sure you want to delete this exercise?');">
-
-                                <button type="submit">Delete Exercise</button>
-
-                            </form>
+                            <button
+                                type="button"
+                                class="delete-exercise-button"
+                                data-workout-id="{{ workout.id }}"
+                                data-exercise-id="{{ exercise.id }}">
+                                Delete Exercise
+                            </button>
 
                             {% for current_set in exercise.sets %}
 
@@ -798,6 +812,165 @@ document.querySelectorAll(".delete-set-button").forEach(button => {
         }
     });
 });
+
+document.querySelectorAll(".delete-exercise-button").forEach(button => {
+    button.addEventListener("click", () => {
+        const workoutId = button.dataset.workoutId;
+        const exerciseId = button.dataset.exerciseId;
+
+        if (confirm("Are you sure you want to delete this exercise?")) {
+            fetch(`/workout/${workoutId}/delete-exercise/${exerciseId}`, {
+                method: "POST"
+            })
+            .then(response => {
+                if (response.ok) {
+                    window.location.reload();
+                } else {
+                    alert("Could not delete exercise.");
+                }
+            })
+            .catch(error => console.error("Error deleting exercise:", error));
+        }
+    });
+});
+
+const workoutTimers = {};
+
+function formatTime(seconds) {
+    seconds = Math.floor(seconds);
+
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const remainingSeconds = seconds % 60;
+
+    return [
+        String(hours).padStart(2, "0"),
+        String(minutes).padStart(2, "0"),
+        String(remainingSeconds).padStart(2, "0")
+    ].join(":");
+}
+
+function updateTimerDisplay(workoutId) {
+    const timer = workoutTimers[workoutId];
+
+    let elapsed = timer.elapsedSeconds;
+
+    if (timer.isRunning) {
+        elapsed += (Date.now() - timer.startedAt) / 1000;
+    }
+
+    document.getElementById(`timer-${workoutId}`).textContent =
+        formatTime(elapsed);
+}
+
+function updateTimerButtons(workoutId) {
+    const timer = workoutTimers[workoutId];
+    const container = document.querySelector(
+        `.workout-timer[data-workout-id="${workoutId}"]`
+    );
+
+    container.querySelector(".start-timer").hidden = timer.isRunning;
+    container.querySelector(".pause-timer").hidden = !timer.isRunning;
+}
+
+async function loadWorkoutTimer(workoutId) {
+    try {
+        const response = await fetch(`/workout/${workoutId}/timer`);
+
+        if (!response.ok) {
+            throw new Error("Could not load workout timer.");
+        }
+
+        const data = await response.json();
+
+        workoutTimers[workoutId] = {
+            elapsedSeconds: data.elapsed_seconds,
+            startedAt: data.started_at
+                ? data.started_at * 1000
+                : null,
+            isRunning: data.is_running
+        };
+
+        updateTimerDisplay(workoutId);
+        updateTimerButtons(workoutId);
+
+    } catch (error) {
+        console.error("Error loading timer:", error);
+    }
+}
+
+async function startTimer(workoutId) {
+    const timer = workoutTimers[workoutId];
+
+    try {
+        const response = await fetch(
+            `/workout/${workoutId}/timer/start`,
+            { method: "POST" }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not start timer.");
+        }
+
+        const data = await fetch(`/workout/${workoutId}/timer`);
+        const savedTimer = await data.json();
+
+        timer.elapsedSeconds = savedTimer.elapsed_seconds;
+        timer.startedAt = savedTimer.started_at * 1000;
+        timer.isRunning = savedTimer.is_running;
+
+        updateTimerButtons(workoutId);
+
+    } catch (error) {
+        console.error("Error starting timer:", error);
+    }
+}
+
+async function pauseTimer(workoutId) {
+    const timer = workoutTimers[workoutId];
+
+    try {
+        const response = await fetch(
+            `/workout/${workoutId}/timer/pause`,
+            { method: "POST" }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not pause timer.");
+        }
+
+        // Reload the saved timer state
+        await loadWorkoutTimer(workoutId);
+
+    } catch (error) {
+        console.error("Error pausing timer:", error);
+    }
+}
+
+// Load each workout's timer and connect its buttons
+document.querySelectorAll(".workout-timer").forEach(container => {
+    const workoutId = container.dataset.workoutId;
+
+    container.querySelector(".start-timer").addEventListener(
+        "click",
+        () => startTimer(workoutId)
+    );
+
+    container.querySelector(".pause-timer").addEventListener(
+        "click",
+        () => pauseTimer(workoutId)
+    );
+
+    loadWorkoutTimer(workoutId);
+});
+
+// Refresh timer displays every second
+setInterval(() => {
+    Object.keys(workoutTimers).forEach(workoutId => {
+        updateTimerDisplay(workoutId);
+    });
+}, 1000);
+
 </script>
 
 </body>
