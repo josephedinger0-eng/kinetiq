@@ -617,6 +617,44 @@ def pause_workout_timer(workout_id):
     finally:
         connection.close()
 
+@app.route("/workout/<int:workout_id>/complete", methods=["POST"])
+def complete_workout(workout_id):
+    connection = get_connection()
+
+    try:
+        workout = connection.execute("""
+            SELECT elapsed_seconds, started_at, is_running, is_completed
+            FROM workouts
+            WHERE id = ?
+        """, (workout_id,)).fetchone()
+
+        if workout is None:
+            return {"error": "Workout not found"}, 404
+
+        if workout[3]:
+            return {"error": "Workout already completed"}, 400
+
+        elapsed = workout[0]
+
+        if workout[2]:
+            elapsed += time.time() - workout[1]
+
+        connection.execute("""
+            UPDATE workouts
+            SET elapsed_seconds = ?,
+                started_at = NULL,
+                is_running = 0,
+                is_completed = 1
+            WHERE id = ?
+        """, (elapsed, workout_id))
+
+        connection.commit()
+
+        return {"success": True}
+
+    finally:
+        connection.close()
+
 # Display the about section
 @app.route("/about")
 def about():

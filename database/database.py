@@ -75,7 +75,8 @@ def initialize_database():
             name TEXT NOT NULL,
             elapsed_seconds REAL NOT NULL DEFAULT 0,
             started_at REAL,
-            is_running INTEGER NOT NULL DEFAULT 0
+            is_running INTEGER NOT NULL DEFAULT 0,
+            is_completed INTEGER NOT NULL DEFAULT 0
         )
     """)
 
@@ -440,7 +441,7 @@ def save_workout(workout):
 def get_workout(connection, workout_id):
 
     cursor = connection.execute("""
-        SELECT id, name 
+        SELECT id, name, is_completed 
         FROM workouts
         WHERE id = ?
     """, (workout_id,))
@@ -450,7 +451,7 @@ def get_workout(connection, workout_id):
     if row is None:
         return None
 
-    workout = Workout(row[1], row[0])
+    workout = Workout(row[1], row[0], row[2])
 
     cursor = connection.execute("""
         SELECT id, name

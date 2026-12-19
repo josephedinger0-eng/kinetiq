@@ -1,11 +1,12 @@
 # Define the workout class
 class Workout:
     # Basic constructor for a workout
-    def __init__(self, name, id=None):
+    def __init__(self, name, id=None, is_completed=False):
         self.id = id
         self.name = name
+        self.is_completed = bool(is_completed)
         self.exercises = []
-
+        
     # Add an exercise to a workout
     def add_exercise(self, exercise):
         self.exercises.append(exercise)

@@ -340,26 +340,43 @@
                 <p id="workout-form-message" role="status"></p>
             </form>
         </div>
-
+        
         {% for workout in day.workouts %}
             <div class="workout">
                 <h3>{{ workout.name }}</h3>
 
-                <div class="workout-timer" data-workout-id="{{ workout.id }}">
+                <div
+                    class="workout-timer"
+                    data-workout-id="{{ workout.id }}"
+                    data-is-completed="{{ workout.is_completed|int }}"
+                >
                     <h4>Workout Timer</h4>
 
                     <div class="timer-display" id="timer-{{ workout.id }}">
                         00:00:00
                     </div>
 
-                    <button type="button" class="start-timer" hidden>
-                        Start
-                    </button>
+                    {% if not workout.is_completed %}
+                        <button type="button" class="start-timer" hidden>
+                            Start
+                        </button>
 
-                    <button type="button" class="pause-timer" hidden>
-                        Pause
-                    </button>
+                        <button type="button" class="pause-timer" hidden>
+                            Pause
+                        </button>
+                    {% endif %}
                 </div>
+
+                {% if not workout.is_completed %}
+                    <button
+                        type="button"
+                        class="complete-workout-button"
+                        data-workout-id="{{ workout.id }}">
+                        Complete Workout
+                    </button>
+                {% else %}
+                    <p class="workout-completed">Workout Completed</p>
+                {% endif %}
 
                 <form method="POST"
                     action="{{ url_for('update_workout', workout_id=workout.id) }}">
@@ -368,16 +385,17 @@
                         <div class="exercise">
                             <h4>{{ exercise.name }}</h4>
 
-                            <button
-                                type="button"
-                                class="delete-exercise-button"
-                                data-workout-id="{{ workout.id }}"
-                                data-exercise-id="{{ exercise.id }}">
-                                Delete Exercise
-                            </button>
+                            {% if not workout.is_completed %}
+                                <button
+                                    type="button"
+                                    class="delete-exercise-button"
+                                    data-workout-id="{{ workout.id }}"
+                                    data-exercise-id="{{ exercise.id }}">
+                                    Delete Exercise
+                                </button>
+                            {% endif %}
 
                             {% for current_set in exercise.sets %}
-
                                 <div class="set">
                                     <input
                                         type="hidden"
@@ -393,6 +411,7 @@
                                         value="{{ current_set[1] }}"
                                         min="1"
                                         required
+                                        {% if workout.is_completed %}disabled{% endif %}
                                     >
 
                                     <input
@@ -402,51 +421,57 @@
                                         min="0"
                                         step="0.1"
                                         required
+                                        {% if workout.is_completed %}disabled{% endif %}
                                     >
 
                                     <span>lbs</span>
 
-                                    <button
-                                        type="button"
-                                        class="delete-set-button"
-                                        data-exercise-id="{{ exercise.id }}"
-                                        data-set-id="{{ current_set[0] }}"
-                                    >
-                                        Delete
-                                    </button>
-
+                                    {% if not workout.is_completed %}
+                                        <button
+                                            type="button"
+                                            class="delete-set-button"
+                                            data-exercise-id="{{ exercise.id }}"
+                                            data-set-id="{{ current_set[0] }}">
+                                            Delete
+                                        </button>
+                                    {% endif %}
                                 </div>
                             {% endfor %}
 
-                            <button
-                                type="button"
-                                class="add-set-button"
-                                data-exercise-id="{{ exercise.id }}"
-                            >
-                                + Add Set 
-                            </button>
-                                
+                            {% if not workout.is_completed %}
+                                <button
+                                    type="button"
+                                    class="add-set-button"
+                                    data-exercise-id="{{ exercise.id }}">
+                                    + Add Set
+                                </button>
+                            {% endif %}
                         </div>
                     {% endfor %}
-                    <button type="submit">Save Changes</button>
+
+                    {% if not workout.is_completed %}
+                        <button type="submit">Save Changes</button>
+                    {% endif %}
                 </form>
 
-                <form
-                    method="POST"
-                    action="{{ url_for('add_exercise', workout_id=workout.id) }}"
-                >
-                    <input
-                        type="text"
-                        name="exercise_name"
-                        placeholder="Exercise name"
-                        required
+                {% if not workout.is_completed %}
+                    <form
+                        method="POST"
+                        action="{{ url_for('add_exercise', workout_id=workout.id) }}"
                     >
+                        <input
+                            type="text"
+                            name="exercise_name"
+                            placeholder="Exercise name"
+                            required
+                        >
 
-                    <button type="submit">+ Add Exercise</button>
-                </form>
-
+                        <button type="submit">+ Add Exercise</button>
+                    </form>
+                {% endif %}
             </div>
         {% endfor %}
+
 
     </section>
 
@@ -865,12 +890,23 @@ function updateTimerDisplay(workoutId) {
 
 function updateTimerButtons(workoutId) {
     const timer = workoutTimers[workoutId];
+
     const container = document.querySelector(
         `.workout-timer[data-workout-id="${workoutId}"]`
     );
 
-    container.querySelector(".start-timer").hidden = timer.isRunning;
-    container.querySelector(".pause-timer").hidden = !timer.isRunning;
+    const startButton = container.querySelector(".start-timer");
+    const pauseButton = container.querySelector(".pause-timer");
+
+    const isCompleted = container.dataset.isCompleted === "1";
+
+    if (startButton) {
+        startButton.hidden = timer.isRunning || isCompleted;
+    }
+
+    if (pauseButton) {
+        pauseButton.hidden = !timer.isRunning || isCompleted;
+    }
 }
 
 async function loadWorkoutTimer(workoutId) {
@@ -951,15 +987,22 @@ async function pauseTimer(workoutId) {
 document.querySelectorAll(".workout-timer").forEach(container => {
     const workoutId = container.dataset.workoutId;
 
-    container.querySelector(".start-timer").addEventListener(
-        "click",
-        () => startTimer(workoutId)
-    );
+    const startButton = container.querySelector(".start-timer");
+    const pauseButton = container.querySelector(".pause-timer");
 
-    container.querySelector(".pause-timer").addEventListener(
-        "click",
-        () => pauseTimer(workoutId)
-    );
+    if (startButton) {
+        startButton.addEventListener(
+            "click",
+            () => startTimer(workoutId)
+        );
+    }
+
+    if (pauseButton) {
+        pauseButton.addEventListener(
+            "click",
+            () => pauseTimer(workoutId)
+        );
+    }
 
     loadWorkoutTimer(workoutId);
 });
@@ -970,6 +1013,33 @@ setInterval(() => {
         updateTimerDisplay(workoutId);
     });
 }, 1000);
+
+document.querySelectorAll(".complete-workout-button").forEach(button => {
+    button.addEventListener("click", async () => {
+        const workoutId = button.dataset.workoutId;
+
+        if (!confirm("Are you sure you want to complete this workout?")) {
+            return;
+        }
+
+        try {
+            const response = await fetch(
+                `/workout/${workoutId}/complete`,
+                { method: "POST" }
+            );
+
+            if (!response.ok) {
+                throw new Error("Could not complete workout.");
+            }
+
+            window.location.reload();
+
+        } catch (error) {
+            console.error("Error completing workout:", error);
+            alert("Could not complete workout.");
+        }
+    });
+});
 
 </script>
 
