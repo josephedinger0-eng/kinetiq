@@ -475,23 +475,119 @@
 
     </section>
 
-    <section>
+<section>
+    <h2>Cardio</h2>
 
-        <h2>Cardio</h2>
+    <!-- Display existing cardio sessions -->
+    {% for cardio in day.cardio_sessions %}
 
-        {% for cardio in day.cardio_sessions %}
+        <div class="cardio">
 
-            <div class="cardio"> 
+            <div class="cardio-header">
 
-                <h3>{{ cardio.name }}</h3>  
-                <p>{{ cardio.distance }} miles</p>
-                <p>{{ cardio.duration }} minutes</p>
+                <h3>{{ cardio.name }}</h3>
+
+                <button type="button" class="small-button edit-cardio-button">
+                    Edit
+                </button>
 
             </div>
-            
-        {% endfor %}
 
-    </section>
+            <!-- Normal display -->
+            <div class="cardio-details">
+
+                {% if cardio.distance is not none %}
+                    <p>Distance: {{ cardio.distance }} miles</p>
+                {% else %}
+                    <p>Distance: Not recorded</p>
+                {% endif %}
+
+                <p>Duration: {{ cardio.duration }} minutes</p>
+
+            </div>
+
+            <!-- Hidden edit form -->
+            <form class="inline-edit-form"
+                action="{{ url_for('update_cardio',
+                                    day_id=day.id,
+                                    cardio_id=cardio.id) }}"
+                method="POST"
+                hidden>
+
+                <label>Activity</label>
+                <input type="text"
+                    name="update_name"
+                    value="{{ cardio.name }}"
+                    required>
+
+                <label>Distance (miles)</label>
+                <input type="number"
+                    name="update_distance"
+                    step="any"
+                    value="{{ cardio.distance if cardio.distance is not none else '' }}">
+
+                <label>Duration (minutes)</label>
+                <input type="number"
+                    name="update_duration"
+                    step="any"
+                    value="{{ cardio.duration }}"
+                    required>
+
+                <button type="submit" class="button">Save Changes</button>
+
+                <button type="button" class="small-button cancel-cardio-edit">
+                    Cancel
+                </button>
+
+            </form>
+
+        </div>
+
+    {% endfor %}
+
+    <button type="button" id="show-cardio-form">
+        + Add Cardio
+    </button>
+
+    <!-- Add cardio form -->
+    <div class="add-cardio">
+
+        <h3>Add Cardio Session</h3>
+
+        <div id="cardio-form-container" hidden>
+
+            <form action="{{ url_for('new_cardio', day_id=day.id) }}"
+                method="POST">
+
+                <form action="{{ url_for('new_cardio', day_id=day.id) }}"
+                    method="POST">
+
+                    <label>Activity</label>
+                    <input type="text" name="name" required>
+
+                    <label>Distance (miles, optional)</label>
+                    <input type="number" name="distance" step="any">
+
+                    <label>Duration (minutes)</label>
+                    <input type="number" name="duration" step="any" required>
+
+                    <button type="submit">Add Cardio</button>
+
+                </form>
+
+                <button type="submit">Add Cardio</button>
+
+                <button type="button" id="cancel-cardio-form">
+                    Cancel
+                </button>
+
+            </form>
+
+    </div>
+
+    </div>
+
+</section>
 
 </main>
 
@@ -1041,6 +1137,70 @@ document.querySelectorAll(".complete-workout-button").forEach(button => {
     });
 });
 
+const showCardioButton = document.getElementById("show-cardio-form");
+const cardioFormContainer = document.getElementById("cardio-form-container");
+const cancelCardioButton = document.getElementById("cancel-cardio-form");
+
+showCardioButton.addEventListener("click", () => {
+    cardioFormContainer.hidden = false;
+    showCardioButton.hidden = true;
+});
+
+cancelCardioButton.addEventListener("click", () => {
+    cardioFormContainer.hidden = true;
+    showCardioButton.hidden = false;
+});
+
+// Show and hide individual cardio edit forms
+document.querySelectorAll(".cardio").forEach(cardio => {
+
+    const editButton = cardio.querySelector(".edit-cardio-button");
+    const editForm = cardio.querySelector(".cardio-edit-form");
+    const cancelButton = cardio.querySelector(".cancel-cardio-edit");
+
+    editButton.addEventListener("click", () => {
+        editForm.hidden = false;
+        editButton.hidden = true;
+    });
+
+    cancelButton.addEventListener("click", () => {
+        editForm.reset();
+        editForm.hidden = true;
+        editButton.hidden = false;
+    });
+
+});
+document.querySelectorAll(".cardio").forEach((cardio) => {
+
+    const editButton = cardio.querySelector(".edit-cardio-button");
+    const details = cardio.querySelector(".cardio-details");
+    const form = cardio.querySelector(".inline-edit-form");
+    const cancelButton = cardio.querySelector(".cancel-cardio-edit");
+
+    if (!editButton || !details || !form || !cancelButton) {
+        console.error("Missing cardio element:", {
+            editButton,
+            details,
+            form,
+            cancelButton
+        });
+        return;
+    }
+
+    editButton.addEventListener("click", () => {
+        details.hidden = true;
+        editButton.hidden = true;
+        form.hidden = false;
+    });
+
+    cancelButton.addEventListener("click", () => {
+        form.reset();
+        form.hidden = true;
+        details.hidden = false;
+        editButton.hidden = false;
+    });
+
+});
 </script>
 
 </body>

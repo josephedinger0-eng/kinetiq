@@ -655,6 +655,105 @@ def complete_workout(workout_id):
     finally:
         connection.close()
 
+# Add a cardio session
+@app.route("/day/<int:day_id>/cardio/new", methods=["POST"])
+def new_cardio(day_id):
+    name = request.form.get("name")
+    distance = request.form.get("distance")
+    duration = request.form.get("duration")
+
+    # Convert inputs to numbers
+    distance = float(distance) if distance else None
+    duration = float(duration)
+
+    connection = get_connection()
+    try: 
+        day_row = connection.execute("""
+            SELECT id
+            FROM days
+            WHERE id = ?
+        """, (day_id,)).fetchone()
+
+        if day_row is None:
+            return "Day not found.", 404
+
+        cursor = connection.execute("""
+            INSERT INTO cardio_sessions (name, distance, duration)
+            VALUES (?, ?, ?)
+        """, (name, distance, duration))
+
+        cardio_id = cursor.lastrowid
+
+        connection.execute("""
+            INSERT INTO day_cardio (day_id, cardio_id)
+            VALUES (?, ?)
+        """, (day_id, cardio_id))
+        
+        connection.commit()
+
+    finally:
+        connection.close()
+
+    return redirect(url_for("day_page", day_id=day_id))
+
+# Edit cardio
+@app.route("/day/<int:day_id>/cardio/<int:cardio_id>/edit", methods=["POST"])
+def update_cardio(day_id, cardio_id):
+    updated_name = request.form.get("update_name")
+    updated_distance = request.form.get("update_distance")
+    updated_duration = request.form.get("update_duration")
+
+    # Convert inputs to numbers
+    updated_distance = float(updated_distance) if updated_distance else None
+    updated_duration = float(updated_duration)
+
+    connection = get_connection()
+
+    try:
+        day_row = connection.execute("""
+            SELECT id
+            FROM days
+            WHERE id = ?
+        """, (day_id,)).fetchone()
+
+        if day_row is None:
+            return "Day not found.", 404
+
+        cardio_row = connection.execute("""
+            SELECT id
+            FROM cardio_sessions
+            WHERE id = ?
+        """, (cardio_id,)).fetchone()
+
+        if cardio_row is None:
+            return "Cardio session not found.", 404
+
+        day_cardio_row = connection.execute("""
+            SELECT * 
+            FROM day_cardio
+            WHERE day_id = ?
+            AND cardio_id = ?
+        """, (day_id, cardio_id)).fetchone()
+
+        if day_cardio_row is None:
+            return "Day does not match cardio", 422
+
+        connection.execute("""
+            UPDATE cardio_sessions
+            SET name = ?, distance = ?, duration = ?
+            WHERE id = ?
+        """, (updated_name, updated_distance, updated_duration, cardio_id))
+
+        connection.commit()
+
+    finally:
+        connection.close()
+
+    return (redirect(url_for("day_page", day_id=day_id)))
+
+        
+    
+
 # Display the about section
 @app.route("/about")
 def about():

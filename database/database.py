@@ -116,7 +116,7 @@ def initialize_database():
         CREATE TABLE IF NOT EXISTS cardio_sessions (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL,
-            distance REAL NOT NULL,
+            distance REAL,
             duration REAL NOT NULL
         )
     """)
@@ -500,7 +500,6 @@ def save_cardio(cardio):
 
 # Load a cardio session
 def get_cardio(connection, cardio_id):
-
     cursor = connection.execute("""
         SELECT name, distance, duration
         FROM cardio_sessions
@@ -508,7 +507,13 @@ def get_cardio(connection, cardio_id):
     """, (cardio_id,))
 
     row = cursor.fetchone()
-    cardio_session = CardioSession(row[0], row[1], row[2])
+
+    if row is None:
+        return None
+
+    cardio_session = CardioSession(
+        row[0], row[1], row[2], cardio_id
+    )
 
     return cardio_session
 

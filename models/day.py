@@ -44,7 +44,9 @@ class Day:
         totals = {"dist": 0, "duration": 0}
 
         for cardio_session in self.cardio_sessions:
-            totals["dist"] += cardio_session.distance
+            if cardio_session.distance is not None:
+                totals["dist"] += cardio_session.distance
+
             totals["duration"] += cardio_session.duration
 
         return totals
